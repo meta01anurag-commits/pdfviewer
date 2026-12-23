@@ -64,6 +64,8 @@ jobs:
 
       - name: Build Windows 11 installers (NSIS .exe + MSI)
         shell: pwsh
+        env:
+          VITE_NATIVE_EXE: "true"
         run: |
           if ("${{ inputs.enable_pdfium }}" -eq "true") {
             cargo tauri build -- --features pdfium

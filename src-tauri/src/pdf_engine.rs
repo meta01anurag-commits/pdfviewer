@@ -530,10 +530,10 @@ pub fn merge_pdfs(input_paths: &[String], output_path: &str) -> Result<u32, Stri
                 }
             }
             "Pages" => {
-                if let Ok(dictionary) = object.as_dictionary() {
+                if let Ok(dictionary) = object.as_dict() {
                     let mut dictionary = dictionary.clone();
                     if let Some((_, ref existing)) = pages_object {
-                        if let Ok(old_dict) = existing.as_dictionary() {
+                        if let Ok(old_dict) = existing.as_dict() {
                             dictionary.extend(old_dict);
                         }
                     }
@@ -555,14 +555,14 @@ pub fn merge_pdfs(input_paths: &[String], output_path: &str) -> Result<u32, Stri
         catalog_object.ok_or_else(|| "Catalog root not found".to_string())?;
 
     for (object_id, object) in &documents_pages {
-        if let Ok(mut dict) = object.as_dictionary().cloned() {
+        if let Ok(mut dict) = object.as_dict().cloned() {
             dict.set("Parent", pages_id);
             merged.objects.insert(*object_id, Object::Dictionary(dict));
         }
     }
 
-    if let Ok(mut dict) = pages_obj.as_dictionary().cloned() {
-        dict.set("Count", documents_pages.len() as u32);
+    if let Ok(mut dict) = pages_obj.as_dict().cloned() {
+        dict.set("Count", Object::Integer(documents_pages.len() as i64));
         dict.set(
             "Kids",
             documents_pages
@@ -573,7 +573,7 @@ pub fn merge_pdfs(input_paths: &[String], output_path: &str) -> Result<u32, Stri
         merged.objects.insert(pages_id, Object::Dictionary(dict));
     }
 
-    if let Ok(mut dict) = catalog_obj.as_dictionary().cloned() {
+    if let Ok(mut dict) = catalog_obj.as_dict().cloned() {
         dict.set("Pages", pages_id);
         dict.remove(b"Outlines");
         merged.objects.insert(catalog_id, Object::Dictionary(dict));
