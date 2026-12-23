@@ -2,6 +2,13 @@
      width="512" height="512"
      viewBox="158 -28 1088 1088">
 
+  <style>
+    .pdf-text { fill: #05052F; }
+    @media (prefers-color-scheme: dark) {
+      .pdf-text { fill: #FFFFFF; }
+    }
+  </style>
+
   <defs>
     <linearGradient id="pageGradient"
                     x1="0%" y1="100%"
@@ -42,8 +49,8 @@
        C 677,331 653,307 653,276 Z"
     fill="url(#foldGradient)"/>
 
-  <!-- PDF letters -->
-  <g fill="#05052F" fill-rule="evenodd">
+  <!-- PDF letters (automatically switch to white in dark mode) -->
+  <g class="pdf-text" fill-rule="evenodd">
 
     <!-- P -->
     <path d="

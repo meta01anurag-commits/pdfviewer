@@ -2256,23 +2256,14 @@ export default function App() {
               <div className="flex flex-col items-center gap-6">
                 <AnimatedPdfLogo className="w-[min(62vw,260px)] h-auto drop-shadow-[0_12px_32px_rgba(255,43,0,0.14)] dark:drop-shadow-[0_12px_32px_rgba(0,0,0,0.45)]" />
 
-                <div className="flex flex-col items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 rounded-lg theme-accent-bg px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-transform active:scale-[0.98] cursor-pointer"
-                  >
-                    <FilePlus2 className="h-4 w-4" />
-                    <span>Open a PDF</span>
-                  </button>
-
-                  <div className="flex flex-col items-center gap-1.5 pt-1">
-                    <DragPdfIcon className="h-24 w-24" />
-                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                      Drag a PDF here
-                    </p>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-lg theme-accent-bg px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-transform active:scale-[0.98] cursor-pointer"
+                >
+                  <FilePlus2 className="h-4 w-4" />
+                  <span>Open a PDF</span>
+                </button>
               </div>
             </div>
           ) : (
