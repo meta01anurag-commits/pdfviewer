@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self' asset: https://asset.localhost blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' asset: https://asset.localhost blob: data:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost blob: data:;"
+      "csp": "default-src 'self' http://tauri.localhost https://tauri.localhost asset: https://asset.localhost blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' http://tauri.localhost https://tauri.localhost asset: https://asset.localhost blob: data:; font-src 'self' http://tauri.localhost https://tauri.localhost data:; connect-src 'self' http://tauri.localhost https://tauri.localhost asset: https://asset.localhost ipc: http://ipc.localhost blob: data:;"
     }
   },
   "bundle": {

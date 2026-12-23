@@ -127,6 +127,11 @@ export default function App() {
     ratioY: number;
     ratioX: number;
   } | null>(null);
+  const pendingCenterPageRef = useRef<number | null>(null);
+  const pageSizesRef = useRef<Map<number, { width: number; height: number }>>(new Map());
+  const pageSizesDocRef = useRef<PDFDocumentProxy | null>(null);
+  const fitSeqRef = useRef(0);
+  const scaleRef = useRef(1);
   const isZoomingRef = useRef(false);
   const zoomUnlockTimerRef = useRef<number | null>(null);
 
@@ -158,6 +163,9 @@ export default function App() {
   // View state
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-page');
   const [scale, setScale] = useState(1);
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
   const [rotation, setRotation] = useState(0);
   const [continuous, setContinuous] = useState(true);
   const [dualPage, setDualPage] = useState(false);
@@ -420,11 +428,19 @@ export default function App() {
         setPdfDoc(null);
         rawBytesRef.current = bytes;
 
+        const pdfjsAssetsBase = new URL(`${import.meta.env.BASE_URL || './'}pdfjs/`, window.location.href).href;
+
         const task = pdfjsLib.getDocument({
           data: bytes.slice(),
+          cMapUrl: `${pdfjsAssetsBase}cmaps/`,
           cMapPacked: true,
+          iccUrl: `${pdfjsAssetsBase}iccs/`,
+          standardFontDataUrl: `${pdfjsAssetsBase}standard_fonts/`,
+          wasmUrl: `${pdfjsAssetsBase}wasm/`,
+          useWasm: true,
           disableFontFace: false,
-          maxImageSize: memoryMode === 'low' ? 1024 * 1024 * 4 : 1024 * 1024 * 16,
+          // Do not drop high-DPI scanned textbook images (canvas swap already caps GPU size)
+          maxImageSize: -1,
         });
         loadingTaskRef.current = task;
         const doc = await task.promise;
@@ -445,13 +461,30 @@ export default function App() {
         else setZoomMode('fit-page');
         if (restoreState?.scale) setScale(restoreState.scale);
 
+        pageSizesRef.current.clear();
+        pageSizesDocRef.current = doc;
+
         const firstPage = await doc.getPage(1);
-        const vp = firstPage.getViewport({ scale: 1 });
+        const vp = firstPage.getViewport({ scale: 1, rotation: firstPage.rotate });
         if (seq !== loadSeqRef.current) {
           firstPage.cleanup();
           return null;
         }
-        setBasePageSize({ width: vp.width, height: vp.height });
+        pageSizesRef.current.set(1, { width: vp.width, height: vp.height });
+        if (targetPage === 1) {
+          setBasePageSize({ width: vp.width, height: vp.height });
+        } else {
+          const activePg = await doc.getPage(targetPage);
+          const activeVp = activePg.getViewport({ scale: 1, rotation: activePg.rotate });
+          if (seq !== loadSeqRef.current) {
+            activePg.cleanup();
+            firstPage.cleanup();
+            return null;
+          }
+          pageSizesRef.current.set(targetPage, { width: activeVp.width, height: activeVp.height });
+          setBasePageSize({ width: activeVp.width, height: activeVp.height });
+          activePg.cleanup();
+        }
         firstPage.cleanup();
 
         const rawOutline = await doc.getOutline().catch(() => null);
@@ -726,39 +759,204 @@ export default function App() {
     });
   }, []);
 
-  // Fit scale calculator
-  const computeFitScale = useCallback(
-    (mode: ZoomMode) => {
-      const container = viewportRef.current;
-      if (!container || mode === 'custom') return;
-      const padX = isPresentation ? 40 : 64;
-      const padY = isPresentation ? 40 : 48;
-      const availW = Math.max(200, container.clientWidth - padX);
-      const availH = Math.max(200, container.clientHeight - padY);
-      const isRotated = rotation === 90 || rotation === 270;
-      const pw = isRotated ? basePageSize.height : basePageSize.width;
-      const ph = isRotated ? basePageSize.width : basePageSize.height;
-      const cols = dualPage && numPages > 1 ? 2 : 1;
-      const effectiveW = pw * cols + (cols === 2 ? 16 : 0);
+  // Per-page spread helper matching renderedRows exactly (handles mixed A4 portrait/landscape/custom sizes)
+  const getSpreadPages = useCallback(
+    (pg: number): number[] => {
+      if (!numPages) return [pg];
+      const clamped = Math.max(1, Math.min(numPages, pg));
+      if (!(dualPage && numPages > 1)) return [clamped];
+      if (!continuous) {
+        return clamped + 1 <= numPages ? [clamped, clamped + 1] : [clamped];
+      }
+      const start = clamped % 2 === 1 ? clamped : clamped - 1;
+      return start + 1 <= numPages ? [start, start + 1] : [start];
+    },
+    [dualPage, numPages, continuous]
+  );
 
-      if (mode === 'fit-width') {
-        setScale(Math.max(0.35, Math.min(3, availW / effectiveW)));
-      } else {
-        setScale(Math.max(0.35, Math.min(2.5, Math.min(availW / effectiveW, availH / ph))));
+  // Cached natural (intrinsic rotation applied) page size lookup
+  const getPageNaturalSize = useCallback(
+    async (pg: number): Promise<{ width: number; height: number }> => {
+      if (pageSizesDocRef.current !== pdfDoc) {
+        pageSizesRef.current.clear();
+        pageSizesDocRef.current = pdfDoc;
+      }
+      const cached = pageSizesRef.current.get(pg);
+      if (cached) return cached;
+      if (!pdfDoc || pg < 1 || pg > pdfDoc.numPages) return basePageSize;
+      try {
+        const page = await pdfDoc.getPage(pg);
+        const vp = page.getViewport({ scale: 1, rotation: page.rotate });
+        const size = { width: vp.width, height: vp.height };
+        if (pageSizesDocRef.current === pdfDoc) {
+          pageSizesRef.current.set(pg, size);
+        }
+        page.cleanup();
+        return size;
+      } catch {
+        return basePageSize;
       }
     },
-    [basePageSize, rotation, dualPage, numPages, isPresentation]
+    [pdfDoc, basePageSize]
+  );
+
+  // Detect the page currently closest to viewport center
+  const detectCenteredPage = useCallback((): number => {
+    const root = viewportRef.current;
+    if (!root || pageRefs.current.size === 0) return currentPage;
+    const rootRect = root.getBoundingClientRect();
+    const centerY = rootRect.top + rootRect.height / 2;
+    let bestPage = currentPage;
+    let bestDist = Infinity;
+    pageRefs.current.forEach((el, pg) => {
+      const rect = el.getBoundingClientRect();
+      const dist = Math.abs(rect.top + rect.height / 2 - centerY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestPage = pg;
+      }
+    });
+    return bestPage;
+  }, [currentPage]);
+
+  // Center a page (or its dual-page row) cleanly inside the viewport
+  const centerPageInViewport = useCallback((pg: number, smooth = false) => {
+    const root = viewportRef.current;
+    const el = pageRefs.current.get(pg);
+    if (!root || !el) return;
+    const target = el.parentElement && el.parentElement.parentElement ? el.parentElement : el;
+    const rootRect = root.getBoundingClientRect();
+    const elRect = target.getBoundingClientRect();
+    const rawTop =
+      elRect.top - rootRect.top + root.scrollTop - (root.clientHeight - elRect.height) / 2;
+    const maxTop = Math.max(0, root.scrollHeight - root.clientHeight);
+    const nextTop = Math.max(0, Math.min(maxTop, rawTop));
+    const maxLeft = Math.max(0, root.scrollWidth - root.clientWidth);
+    const nextLeft = Math.max(0, maxLeft / 2);
+    if (smooth) {
+      root.scrollTo({ top: nextTop, left: nextLeft, behavior: 'smooth' });
+    } else {
+      root.scrollTop = nextTop;
+      root.scrollLeft = nextLeft;
+    }
+  }, []);
+
+  // Exact fit scale calculator for any page size (vertical A4, horizontal A4, or custom dimensions)
+  const computeFitScale = useCallback(
+    (
+      mode: ZoomMode,
+      targetPage?: number,
+      options?: { anchorOnChange?: boolean; centerAfter?: boolean }
+    ) => {
+      const container = viewportRef.current;
+      if (!container || mode === 'custom') return;
+      const pg = targetPage ?? currentPage;
+      const seq = ++fitSeqRef.current;
+      const padX = isPresentation ? 36 : 56;
+      const padY = isPresentation ? 36 : 56;
+      const availW = Math.max(120, container.clientWidth - padX);
+      const availH = Math.max(120, container.clientHeight - padY);
+      const isRotated = rotation === 90 || rotation === 270;
+      const spreadPages = getSpreadPages(pg);
+
+      const applyFromSizes = (sizes: Array<{ width: number; height: number }>) => {
+        if (seq !== fitSeqRef.current) return;
+        let effectiveW = 0;
+        let effectiveH = 0;
+        for (let i = 0; i < sizes.length; i++) {
+          const s = sizes[i];
+          const pw = Math.max(1, isRotated ? s.height : s.width);
+          const ph = Math.max(1, isRotated ? s.width : s.height);
+          effectiveW += pw;
+          if (i > 0) effectiveW += 16;
+          if (ph > effectiveH) effectiveH = ph;
+        }
+        if (effectiveW <= 0 || effectiveH <= 0) return;
+
+        // Slight 0.998 safety margin + floor rounding prevents 1px overflow scrollbars
+        const rawScale =
+          mode === 'fit-width'
+            ? (availW / effectiveW) * 0.998
+            : Math.min(availW / effectiveW, availH / effectiveH) * 0.998;
+        const clamped = Math.max(0.1, Math.min(4.5, rawScale));
+        const nextScale = Math.floor(clamped * 1000) / 1000;
+        const changed = Math.abs(nextScale - scaleRef.current) > 0.002;
+
+        if (changed) {
+          if (options?.centerAfter) {
+            zoomAnchorRef.current = null;
+            pendingCenterPageRef.current = pg;
+            isZoomingRef.current = true;
+            if (zoomUnlockTimerRef.current) window.clearTimeout(zoomUnlockTimerRef.current);
+            zoomUnlockTimerRef.current = window.setTimeout(() => {
+              isZoomingRef.current = false;
+            }, 320);
+          } else if (options?.anchorOnChange) {
+            const root = viewportRef.current;
+            const el = pageRefs.current.get(pg);
+            if (root && el) {
+              const rootRect = root.getBoundingClientRect();
+              const r = el.getBoundingClientRect();
+              const centerY = rootRect.top + rootRect.height / 2;
+              const centerX = rootRect.left + rootRect.width / 2;
+              zoomAnchorRef.current = {
+                pageNumber: pg,
+                ratioY: Math.max(0, Math.min(1, (centerY - r.top) / Math.max(1, r.height))),
+                ratioX: Math.max(0, Math.min(1, (centerX - r.left) / Math.max(1, r.width))),
+              };
+              isZoomingRef.current = true;
+              if (zoomUnlockTimerRef.current) window.clearTimeout(zoomUnlockTimerRef.current);
+              zoomUnlockTimerRef.current = window.setTimeout(() => {
+                isZoomingRef.current = false;
+              }, 280);
+            }
+          }
+          setScale(nextScale);
+        } else if (options?.centerAfter) {
+          pendingCenterPageRef.current = null;
+          isZoomingRef.current = true;
+          if (zoomUnlockTimerRef.current) window.clearTimeout(zoomUnlockTimerRef.current);
+          zoomUnlockTimerRef.current = window.setTimeout(() => {
+            isZoomingRef.current = false;
+          }, 360);
+          requestAnimationFrame(() => centerPageInViewport(pg, true));
+        }
+      };
+
+      const allCached = spreadPages.every((p) =>
+        pageSizesDocRef.current === pdfDoc && pageSizesRef.current.has(p)
+      );
+      if (allCached) {
+        applyFromSizes(spreadPages.map((p) => pageSizesRef.current.get(p)!));
+        return;
+      }
+
+      Promise.all(spreadPages.map((p) => getPageNaturalSize(p))).then(applyFromSizes);
+    },
+    [
+      currentPage,
+      isPresentation,
+      rotation,
+      getSpreadPages,
+      pdfDoc,
+      getPageNaturalSize,
+      centerPageInViewport,
+    ]
   );
 
   useEffect(() => {
-    if (zoomMode === 'custom') return;
-    computeFitScale(zoomMode);
+    if (zoomMode === 'custom' || !pdfDoc) return;
+    const shouldCenter = pendingCenterPageRef.current === currentPage;
+    computeFitScale(zoomMode, currentPage, {
+      anchorOnChange: continuous && !shouldCenter,
+      centerAfter: shouldCenter,
+    });
     const el = viewportRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => computeFitScale(zoomMode));
+    const ro = new ResizeObserver(() => computeFitScale(zoomMode, currentPage));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [zoomMode, computeFitScale]);
+  }, [zoomMode, pdfDoc, currentPage, continuous, computeFitScale]);
 
   const registerPageRef = useCallback((pg: number, el: HTMLDivElement | null) => {
     if (el) pageRefs.current.set(pg, el);
@@ -804,9 +1002,21 @@ export default function App() {
   }, [currentPage]);
 
   useLayoutEffect(() => {
+    const pendingCenter = pendingCenterPageRef.current;
     const anchor = zoomAnchorRef.current;
     const root = viewportRef.current;
-    if (!anchor || !root) return;
+    if (!root) return;
+
+    if (pendingCenter !== null) {
+      centerPageInViewport(pendingCenter, false);
+      const rafId = requestAnimationFrame(() => {
+        centerPageInViewport(pendingCenter, false);
+        pendingCenterPageRef.current = null;
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    if (!anchor) return;
 
     const applyScroll = () => {
       const el = pageRefs.current.get(anchor.pageNumber);
@@ -830,7 +1040,7 @@ export default function App() {
     });
 
     return () => cancelAnimationFrame(rafId);
-  }, [scale, rotation, dualPage]);
+  }, [scale, rotation, dualPage, centerPageInViewport]);
 
   // Smooth rAF-throttled scroll spy locked during zoom
   useEffect(() => {
@@ -1108,19 +1318,22 @@ export default function App() {
   const zoomIn = useCallback(() => {
     captureCenterZoomAnchor();
     setZoomMode('custom');
-    setScale((s) => Math.min(3.5, Math.round(s * 1.16 * 100) / 100));
+    setScale((s) => Math.min(4.5, Math.round(s * 1.16 * 100) / 100));
   }, [captureCenterZoomAnchor]);
 
   const zoomOut = useCallback(() => {
     captureCenterZoomAnchor();
     setZoomMode('custom');
-    setScale((s) => Math.max(0.35, Math.round((s / 1.16) * 100) / 100));
+    setScale((s) => Math.max(0.1, Math.round((s / 1.16) * 100) / 100));
   }, [captureCenterZoomAnchor]);
 
-  const toggleFitMode = useCallback(() => {
-    captureCenterZoomAnchor();
-    setZoomMode((m) => (m === 'fit-page' ? 'fit-width' : 'fit-page'));
-  }, [captureCenterZoomAnchor]);
+  const fitBestView = useCallback(() => {
+    const targetPage = detectCenteredPage();
+    pendingCenterPageRef.current = targetPage;
+    setCurrentPage(targetPage);
+    setZoomMode('fit-page');
+    computeFitScale('fit-page', targetPage, { centerAfter: true });
+  }, [detectCenteredPage, computeFitScale]);
 
   // Smooth Ctrl+Wheel / trackpad pinch zoom anchored to center page
   useEffect(() => {
@@ -1132,7 +1345,7 @@ export default function App() {
       captureCenterZoomAnchor();
       setZoomMode('custom');
       const factor = Math.exp(-e.deltaY * 0.0022);
-      setScale((s) => Math.max(0.35, Math.min(3.5, Math.round(s * factor * 100) / 100)));
+      setScale((s) => Math.max(0.1, Math.min(4.5, Math.round(s * factor * 100) / 100)));
     };
     root.addEventListener('wheel', onWheel, { passive: false });
     return () => root.removeEventListener('wheel', onWheel);
@@ -1891,8 +2104,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        captureCenterZoomAnchor();
-                        setZoomMode('fit-page');
+                        fitBestView();
                         setOverflowMenuOpen(false);
                       }}
                       className="flex w-full items-center justify-between px-3.5 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -2066,7 +2278,7 @@ export default function App() {
           ) : (
             <div
               className={`flex min-h-full flex-col items-center gap-5 pb-10 ${
-                isPresentation ? 'justify-center pb-4' : ''
+                isPresentation || !continuous ? 'justify-center pb-4' : ''
               }`}
             >
               {renderedRows.map((row, rIdx) => (
@@ -2134,9 +2346,10 @@ export default function App() {
           <div className="no-print absolute right-6 bottom-6 z-30 flex flex-col gap-2.5">
             <button
               type="button"
-              onClick={toggleFitMode}
-              title={zoomMode === 'fit-page' ? 'Fit to width' : 'Fit to page'}
-              aria-label={zoomMode === 'fit-page' ? 'Fit to width' : 'Fit to page'}
+              onClick={fitBestView}
+              title="Best view — fit full page"
+              aria-label="Best view — fit full page"
+              aria-pressed={zoomMode === 'fit-page'}
               className="flex h-10 w-10 items-center justify-center rounded-full theme-fab text-white shadow-md backdrop-blur-sm transition-colors cursor-pointer"
             >
               <Scan className="h-[18px] w-[18px]" strokeWidth={2.2} />

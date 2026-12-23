@@ -97,6 +97,56 @@ export default defineConfig(({ mode }) => {
           }
         },
       },
+      // Bundles & serves pdf.js decoder assets (JBIG2/JPX WASM, CMaps, standard fonts, ICC profiles)
+      // required to render scanned textbooks and non-standard PDF encodings offline in WebView2.
+      {
+        name: 'bundle-pdfjs-decoders',
+        configureServer(server) {
+          const pdfjsRoot = path.resolve(__dirname, 'node_modules/pdfjs-dist');
+          const allowedDirs = new Set(['wasm', 'cmaps', 'standard_fonts', 'iccs']);
+          const mimeMap: Record<string, string> = {
+            '.wasm': 'application/wasm',
+            '.js': 'text/javascript',
+            '.mjs': 'text/javascript',
+            '.bcmap': 'application/octet-stream',
+            '.icc': 'application/octet-stream',
+            '.pfb': 'application/octet-stream',
+            '.ttf': 'font/ttf',
+            '.otf': 'font/otf',
+          };
+          server.middlewares.use('/pdfjs', (req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            const rel = decodeURIComponent(urlPath).replace(/^\/+/, '');
+            const topDir = rel.split('/')[0];
+            if (!allowedDirs.has(topDir)) {
+              return next();
+            }
+            const filePath = path.resolve(pdfjsRoot, rel);
+            if (!filePath.startsWith(pdfjsRoot + path.sep) || !fs.existsSync(filePath)) {
+              return next();
+            }
+            const stat = fs.statSync(filePath);
+            if (!stat.isFile()) return next();
+            const ext = path.extname(filePath).toLowerCase();
+            res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+            fs.createReadStream(filePath).pipe(res);
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const pdfjsRoot = path.resolve(__dirname, 'node_modules/pdfjs-dist');
+          const distPdfjs = path.resolve(__dirname, 'dist/pdfjs');
+          for (const dir of ['wasm', 'cmaps', 'standard_fonts', 'iccs']) {
+            const src = path.join(pdfjsRoot, dir);
+            const dst = path.join(distPdfjs, dir);
+            if (fs.existsSync(src)) {
+              fs.cpSync(src, dst, { recursive: true, force: true });
+            }
+          }
+        },
+      },
     ],
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
