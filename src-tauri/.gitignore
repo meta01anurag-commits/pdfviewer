@@ -1,0 +1,4 @@
+# Generated files and build artifacts
+target/
+gen/schemas/
+*.pdb

@@ -1,0 +1,8 @@
+{
+  "name": "Remix Evince for Windows 11",
+  "description": "Fast, offline-capable Evince PDF \u0026 Document Viewer designed for Windows 11, complete with patched native C/Meson Windows 11 build files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

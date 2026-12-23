@@ -1,0 +1,540 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Theme tokens — Classic, Ember (orange logo), Indigo (#635bff), and Emerald (each with Light & Dark modes) */
+:root,
+html[data-theme="classic"] {
+  --app-bg: #f6f6f7;
+  --header-bg: #fafafb;
+  --sidebar-bg: #f2f2f4;
+  --surface: #ffffff;
+  --surface-muted: #e4e4e7;
+  --surface-active: #dedee2;
+  --surface-hover: #e8e8ec;
+  --border-col: rgba(212, 212, 216, 0.85);
+  --accent: #3584e4;
+  --accent-hover: #2a71c7;
+  --accent-soft: rgba(53, 132, 228, 0.14);
+  --accent-ring: rgba(53, 132, 228, 0.72);
+  --selection-bg: rgba(53, 132, 228, 0.3);
+  --fab-bg: rgba(69, 69, 73, 0.88);
+  --fab-hover: #2d2d30;
+  --scroll-thumb: rgba(24, 24, 27, 0.2);
+  --scroll-thumb-hover: rgba(24, 24, 27, 0.36);
+  --ink-brand: #18181b;
+}
+
+html[data-theme="classic"].dark {
+  --app-bg: #19191c;
+  --header-bg: #1e1e22;
+  --sidebar-bg: #242428;
+  --surface: #2a2a2e;
+  --surface-muted: #323238;
+  --surface-active: #3a3a40;
+  --surface-hover: #303036;
+  --border-col: #27272a;
+  --accent: #3584e4;
+  --accent-hover: #4a93ea;
+  --accent-soft: rgba(53, 132, 228, 0.22);
+  --accent-ring: rgba(96, 165, 250, 0.72);
+  --selection-bg: rgba(96, 165, 250, 0.35);
+  --fab-bg: rgba(69, 69, 73, 0.88);
+  --fab-hover: #2d2d30;
+  --scroll-thumb: rgba(244, 244, 245, 0.22);
+  --scroll-thumb-hover: rgba(244, 244, 245, 0.38);
+  --ink-brand: #f4f4f5;
+}
+
+/* Ember / Orange logo-matched theme */
+html[data-theme="ember"] {
+  --app-bg: #f7f3f1;
+  --header-bg: #fdfaf8;
+  --sidebar-bg: #f3ece8;
+  --surface: #ffffff;
+  --surface-muted: #ebe0da;
+  --surface-active: #ffe2d6;
+  --surface-hover: #efe3dc;
+  --border-col: rgba(214, 192, 182, 0.85);
+  --accent: #e02401;
+  --accent-hover: #be1e00;
+  --accent-soft: rgba(255, 43, 0, 0.12);
+  --accent-ring: rgba(255, 43, 0, 0.65);
+  --selection-bg: rgba(255, 102, 0, 0.28);
+  --fab-bg: rgba(5, 5, 47, 0.9);
+  --fab-hover: #e02401;
+  --scroll-thumb: rgba(224, 36, 1, 0.24);
+  --scroll-thumb-hover: rgba(224, 36, 1, 0.42);
+  --ink-brand: #05052f;
+}
+
+html[data-theme="ember"].dark {
+  --app-bg: #080818;
+  --header-bg: #0c0c24;
+  --sidebar-bg: #10102c;
+  --surface: #151536;
+  --surface-muted: #1c1c42;
+  --surface-active: rgba(255, 53, 0, 0.24);
+  --surface-hover: #1e1e47;
+  --border-col: #252552;
+  --accent: #ff5500;
+  --accent-hover: #ff7024;
+  --accent-soft: rgba(255, 85, 0, 0.2);
+  --accent-ring: rgba(255, 133, 0, 0.72);
+  --selection-bg: rgba(255, 133, 0, 0.34);
+  --fab-bg: rgba(224, 36, 1, 0.9);
+  --fab-hover: #ff5500;
+  --scroll-thumb: rgba(255, 90, 0, 0.3);
+  --scroll-thumb-hover: rgba(255, 115, 0, 0.5);
+  --ink-brand: #fff3ee;
+}
+
+/* Indigo (#635bff) theme */
+html[data-theme="indigo"] {
+  --app-bg: #f4f4fc;
+  --header-bg: #fbfbfe;
+  --sidebar-bg: #eeedf9;
+  --surface: #ffffff;
+  --surface-muted: #e3e2f4;
+  --surface-active: rgba(99, 91, 255, 0.14);
+  --surface-hover: #e7e5f7;
+  --border-col: rgba(196, 193, 232, 0.85);
+  --accent: #635bff;
+  --accent-hover: #4e46e5;
+  --accent-soft: rgba(99, 91, 255, 0.11);
+  --accent-ring: rgba(99, 91, 255, 0.65);
+  --selection-bg: rgba(99, 91, 255, 0.28);
+  --fab-bg: rgba(24, 22, 66, 0.9);
+  --fab-hover: #635bff;
+  --scroll-thumb: rgba(99, 91, 255, 0.26);
+  --scroll-thumb-hover: rgba(99, 91, 255, 0.45);
+  --ink-brand: #171447;
+}
+
+html[data-theme="indigo"].dark {
+  --app-bg: #0c0c1f;
+  --header-bg: #111129;
+  --sidebar-bg: #151531;
+  --surface: #1b1b3d;
+  --surface-muted: #22224a;
+  --surface-active: rgba(99, 91, 255, 0.26);
+  --surface-hover: #252554;
+  --border-col: #2d2d61;
+  --accent: #7a73ff;
+  --accent-hover: #908aff;
+  --accent-soft: rgba(122, 115, 255, 0.2);
+  --accent-ring: rgba(122, 115, 255, 0.72);
+  --selection-bg: rgba(122, 115, 255, 0.36);
+  --fab-bg: rgba(99, 91, 255, 0.9);
+  --fab-hover: #7a73ff;
+  --scroll-thumb: rgba(122, 115, 255, 0.32);
+  --scroll-thumb-hover: rgba(144, 138, 255, 0.5);
+  --ink-brand: #f2f1ff;
+}
+
+/* Emerald theme */
+html[data-theme="emerald"] {
+  --app-bg: #f1f7f5;
+  --header-bg: #f8fcfa;
+  --sidebar-bg: #e9f3ef;
+  --surface: #ffffff;
+  --surface-muted: #dbe9e3;
+  --surface-active: rgba(5, 150, 105, 0.14);
+  --surface-hover: #e1efe9;
+  --border-col: rgba(182, 212, 199, 0.85);
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: rgba(5, 150, 105, 0.11);
+  --accent-ring: rgba(5, 150, 105, 0.65);
+  --selection-bg: rgba(16, 185, 129, 0.28);
+  --fab-bg: rgba(6, 48, 36, 0.9);
+  --fab-hover: #059669;
+  --scroll-thumb: rgba(5, 150, 105, 0.26);
+  --scroll-thumb-hover: rgba(5, 150, 105, 0.44);
+  --ink-brand: #06392a;
+}
+
+html[data-theme="emerald"].dark {
+  --app-bg: #071411;
+  --header-bg: #0a1c17;
+  --sidebar-bg: #0d221c;
+  --surface: #112b24;
+  --surface-muted: #16362d;
+  --surface-active: rgba(16, 185, 129, 0.24);
+  --surface-hover: #193d33;
+  --border-col: #204a3e;
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-soft: rgba(16, 185, 129, 0.2);
+  --accent-ring: rgba(52, 211, 153, 0.72);
+  --selection-bg: rgba(16, 185, 129, 0.34);
+  --fab-bg: rgba(5, 150, 105, 0.9);
+  --fab-hover: #10b981;
+  --scroll-thumb: rgba(16, 185, 129, 0.32);
+  --scroll-thumb-hover: rgba(52, 211, 153, 0.5);
+  --ink-brand: #ecfdf5;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  body {
+    background-color: var(--app-bg);
+  }
+
+  .font-mono-num {
+    font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI', Consolas, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Theme helper utilities */
+.theme-app-bg {
+  background-color: var(--app-bg);
+}
+.theme-header-bg {
+  background-color: var(--header-bg);
+  border-color: var(--border-col);
+}
+.theme-sidebar-bg {
+  background-color: var(--sidebar-bg);
+  border-color: var(--border-col);
+}
+.theme-surface {
+  background-color: var(--surface);
+  border-color: var(--border-col);
+}
+.theme-surface-muted {
+  background-color: var(--surface-muted);
+}
+.theme-surface-active {
+  background-color: var(--surface-active);
+}
+.theme-hover:hover {
+  background-color: var(--surface-hover);
+}
+.theme-border {
+  border-color: var(--border-col);
+}
+.theme-accent-text {
+  color: var(--accent);
+}
+.theme-accent-bg {
+  background-color: var(--accent);
+}
+.theme-accent-bg:hover {
+  background-color: var(--accent-hover);
+}
+.theme-accent-soft {
+  background-color: var(--accent-soft);
+}
+.theme-brand-text {
+  color: var(--ink-brand);
+}
+.theme-fab {
+  background-color: var(--fab-bg);
+}
+.theme-fab:hover {
+  background-color: var(--fab-hover);
+}
+.theme-focus:focus {
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+.theme-ring {
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+/* Subtle accent gradient strip under headerbar for colored themes */
+html[data-theme="classic"] .ember-accent-line {
+  height: 0;
+}
+html[data-theme="ember"] .ember-accent-line {
+  background: linear-gradient(90deg, #ff001b 0%, #ff2b00 50%, #ff8500 100%);
+  height: 2px;
+}
+html[data-theme="indigo"] .ember-accent-line {
+  background: linear-gradient(90deg, #4338ca 0%, #635bff 55%, #8b5cf6 100%);
+  height: 2px;
+}
+html[data-theme="emerald"] .ember-accent-line {
+  background: linear-gradient(90deg, #047857 0%, #059669 50%, #10b981 100%);
+  height: 2px;
+}
+
+/* Animated PDF Logo Entrance & Gradient Animations */
+.ev-logo-document {
+  transform-origin: center;
+  animation: evDocumentEnter 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ev-grad-stop-a {
+  animation: evGradientShiftA 5s ease-in-out infinite alternate;
+}
+
+.ev-grad-stop-b {
+  animation: evGradientShiftB 5s ease-in-out infinite alternate;
+}
+
+.ev-logo-fold {
+  transform-origin: 653px 37px;
+  animation: evFoldEnter 1s ease-out both;
+}
+
+.ev-logo-letter {
+  opacity: 0;
+  animation: evTextReveal 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.ev-logo-letter:nth-child(1) {
+  animation-delay: 0.45s;
+}
+.ev-logo-letter:nth-child(2) {
+  animation-delay: 0.65s;
+}
+.ev-logo-letter:nth-child(3) {
+  animation-delay: 0.85s;
+}
+
+/* Subtle interactive motion for DragPdfIcon */
+.ev-drag-trails {
+  animation: evTrailPulse 2.2s ease-in-out infinite;
+}
+
+.ev-drag-hand {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: evHandNudge 2.2s ease-in-out infinite;
+}
+
+@keyframes evTrailPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(3px);
+  }
+}
+
+@keyframes evHandNudge {
+  0%,
+  100% {
+    transform: translate(132px, 126px) rotate(-18deg);
+  }
+  50% {
+    transform: translate(127px, 122px) rotate(-21deg);
+  }
+}
+
+@keyframes evDocumentEnter {
+  from {
+    opacity: 0;
+    transform: translateY(25px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes evGradientShiftA {
+  from {
+    stop-color: #ff001b;
+  }
+  to {
+    stop-color: #ff4500;
+  }
+}
+
+@keyframes evGradientShiftB {
+  from {
+    stop-color: #ff8500;
+  }
+  to {
+    stop-color: #ffb000;
+  }
+}
+
+@keyframes evFoldEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes evTextReveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Clean desktop-grade scrollbars for PDF viewport and sidebar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+
+/* Night / Inverted PDF reading mode like Evince Ctrl+I */
+.pdf-inverted canvas {
+  filter: invert(0.92) hue-rotate(180deg) contrast(0.94);
+}
+
+/* Smooth scrolling viewport behavior */
+.pdf-smooth-scroll {
+  scroll-behavior: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  overflow-anchor: none;
+}
+
+/* Text layer transparency for smooth, accurate selection and search highlighting */
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  line-height: 1;
+  user-select: text;
+  -webkit-user-select: text;
+  pointer-events: auto;
+  cursor: text;
+  contain: layout style;
+}
+
+.pdf-text-layer span {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0% 0%;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  font-family: sans-serif;
+  line-height: 1.05;
+}
+
+.pdf-text-layer br {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pdf-text-layer ::selection {
+  background: var(--selection-bg);
+  color: transparent;
+}
+
+.pdf-text-layer::-moz-selection,
+.pdf-text-layer *::-moz-selection {
+  background: var(--selection-bg);
+  color: transparent;
+}
+
+.pdf-search-highlight {
+  position: absolute;
+  background: rgba(248, 228, 92, 0.55);
+  border-radius: 2px;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.pdf-search-highlight-active {
+  background: rgba(255, 163, 72, 0.72);
+  box-shadow: 0 0 0 1px rgba(198, 70, 0, 0.8);
+}
+
+.dark .pdf-inverted .pdf-search-highlight {
+  mix-blend-mode: normal;
+  background: rgba(248, 228, 92, 0.4);
+}
+
+/* Clean custom range slider for Blue Light Filter */
+input[type='range'].papers-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type='range'].papers-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+input[type='range'].papers-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+  .ev-logo-letter {
+    opacity: 1 !important;
+  }
+}
+
+@media print {
+  header,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    background: white !important;
+    padding: 0 !important;
+    filter: none !important;
+  }
+}

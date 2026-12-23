@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=@daemon_name@
+Exec=@libexecdir@/evinced

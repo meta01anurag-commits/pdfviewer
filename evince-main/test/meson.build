@@ -1,0 +1,203 @@
+test_env = environment()
+test_env.set('G_TEST_SRCDIR', meson.current_source_dir())
+test_env.set('G_TEST_BUILDDIR', meson.current_build_dir())
+test_env.set('EV_BACKENDS_DIR', meson.project_build_root() / 'backend')
+test_env.set('G_DEBUG', 'gc-friendly')
+# Keep the tests away from the services of the desktop: they do not need
+# the accessibility bus (GTK warns without it, and warnings are fatal),
+# portals, gvfs or dconf, and in a desktop session the portals start
+# gnome-keyring and mount the document portal
+test_env.set('GTK_A11Y', 'none')
+test_env.set('GDK_DEBUG', 'no-portals')
+test_env.set('GIO_USE_VFS', 'local')
+test_env.set('GSETTINGS_BACKEND', 'memory')
+test_env.set('GSETTINGS_SCHEMA_DIR', meson.project_build_root() / 'data')
+
+test_backend_cflags = []
+foreach backend: ['comics', 'djvu', 'dvi', 'pdf', 'ps', 'tiff', 'xps']
+  test_backend_cflags += '-DEV_TEST_HAVE_@0@=@1@'.format(
+    backend.to_upper(), backends.has_key(backend) ? 'TRUE' : 'FALSE')
+endforeach
+
+libevtest = static_library(
+  'evtest',
+  'ev-test-utils.c',
+  include_directories: top_inc,
+  dependencies: libevdocument_dep,
+)
+
+libevtest_dep = declare_dependency(
+  link_with: libevtest,
+  dependencies: libevdocument_dep,
+)
+
+libdocument_tests = {
+  'test-ev-backends': test_backend_cflags,
+  'test-ev-link': [],
+  'test-ev-misc': [],
+  'test-ev-annotation': test_backend_cflags,
+  'test-ev-formats': test_backend_cflags,
+}
+
+if enable_pdf
+  libdocument_tests += {
+    'test-ev-document': [],
+    'test-ev-pdf': test_backend_cflags,
+  }
+endif
+
+foreach name, cflags: libdocument_tests
+  exe = executable(
+    name,
+    name + '.c',
+    include_directories: top_inc,
+    dependencies: libevtest_dep,
+    c_args: cflags,
+  )
+
+  test(
+    name,
+    exe,
+    env: test_env,
+    protocol: 'tap',
+    args: ['--tap'],
+    suite: 'libdocument',
+  )
+endforeach
+
+test_ev_attachment = executable(
+  'test-ev-attachment',
+  'test-ev-attachment.c',
+  include_directories: top_inc,
+  dependencies: libevtest_dep,
+)
+
+test(
+  'test-ev-attachment',
+  test_ev_attachment,
+  env: test_env,
+  protocol: 'tap',
+  args: ['--tap'],
+  suite: 'libdocument',
+)
+
+# The pixbuf and page caches are not exported by libevview, link their
+# objects directly
+if enable_pdf
+  foreach name: ['test-ev-pixbuf-cache', 'test-ev-page-cache']
+    exe = executable(
+      name,
+      name + '.c',
+      objects: libevview.extract_all_objects(recursive: false),
+      include_directories: [top_inc, libview_inc],
+      dependencies: [
+        libevtest_dep,
+        libevview_dep.partial_dependency(includes: true, sources: true),
+        gtk_unix_print_dep,
+        gthread_dep,
+        m_dep,
+      ],
+      c_args: ['-DEVINCE_COMPILATION'],
+    )
+
+    test(
+      name,
+      exe,
+      env: test_env,
+      protocol: 'tap',
+      args: ['--tap'],
+      suite: 'libview',
+    )
+  endforeach
+endif
+
+# The view tests synthesize input on X11 with XTEST
+test_xtest_deps = [
+  dependency('gtk4-x11', required: false),
+  dependency('xtst', required: false),
+]
+test_xtest_cflags = []
+if test_xtest_deps[0].found() and test_xtest_deps[1].found()
+  test_xtest_cflags += '-DEV_TEST_HAVE_XTEST'
+endif
+
+foreach name: ['test-ev-view', 'test-ev-jobs']
+  exe = executable(
+    name,
+    name + '.c',
+    include_directories: top_inc,
+    dependencies: [libevtest_dep, libevview_dep, test_xtest_deps],
+    c_args: test_backend_cflags + test_xtest_cflags,
+  )
+
+  test(
+    name,
+    exe,
+    env: test_env,
+    protocol: 'tap',
+    args: ['--tap'],
+    suite: 'libview',
+  )
+endforeach
+
+test_ev_page_action_widget = executable(
+  'test-ev-page-action-widget',
+  'test-ev-page-action-widget.c',
+  include_directories: top_inc,
+  dependencies: [libevtest_dep, libevmisc_dep],
+  c_args: test_backend_cflags,
+)
+
+test(
+  'test-ev-page-action-widget',
+  test_ev_page_action_widget,
+  env: test_env,
+  protocol: 'tap',
+  args: ['--tap'],
+  suite: 'libmisc',
+)
+
+if enable_viewer and enable_pdf
+  foreach name: ['test-ev-window-close', 'test-ev-recent-view',
+                'test-ev-properties-fonts']
+    exe = executable(
+      name,
+      sources: evince_sources + files(name + '.c'),
+      include_directories: [top_inc, include_directories('../shell')],
+      dependencies: [libevtest_dep, evince_deps],
+      c_args: evince_cflags,
+    )
+
+    test(
+      name,
+      exe,
+      env: test_env,
+      protocol: 'tap',
+      args: ['--tap'],
+      suite: 'shell',
+    )
+  endforeach
+endif
+
+if enable_thumbnailer
+  thumbnailer_env = test_env
+  thumbnailer_env.set('EV_TEST_THUMBNAILER', thumbnailer.full_path())
+
+  test_thumbnailer = executable(
+    'test-thumbnailer',
+    'test-thumbnailer.c',
+    include_directories: top_inc,
+    dependencies: libevtest_dep,
+    c_args: test_backend_cflags,
+  )
+
+  test(
+    'test-thumbnailer',
+    test_thumbnailer,
+    env: thumbnailer_env,
+    protocol: 'tap',
+    args: ['--tap'],
+    depends: thumbnailer,
+    suite: 'thumbnailer',
+  )
+endif

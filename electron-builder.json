@@ -1,0 +1,58 @@
+{
+  "appId": "com.pdfviewer.windows11",
+  "productName": "PDF VIEWER",
+  "copyright": "PDF VIEWER",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "build/icon.ico",
+    "package.json",
+    "!node_modules/**/*",
+    "!src/**/*",
+    "!evince-main/**/*"
+  ],
+  "fileAssociations": [
+    {
+      "ext": "pdf",
+      "name": "PDF Document",
+      "description": "Portable Document Format (.pdf)",
+      "mimeType": "application/pdf",
+      "role": "Viewer",
+      "icon": "build/icon.ico"
+    }
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "PDF VIEWER",
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
+    "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
+    "runAfterFinish": true,
+    "uninstallDisplayName": "PDF VIEWER"
+  },
+  "portable": {
+    "artifactName": "${productName}-Portable-${version}.exe"
+  }
+}

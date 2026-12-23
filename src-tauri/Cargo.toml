@@ -1,0 +1,46 @@
+[package]
+name = "evince-windows-11"
+version = "1.0.0"
+description = "Fast, low-RAM PDF VIEWER for Windows 11 powered by Tauri 2 and Rust"
+authors = ["PDF VIEWER"]
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "evince_win11_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "evince-windows-11"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+lopdf = "0.34"
+base64 = "0.22"
+
+# Optional native PDFium rendering backend (Apache-2.0/BSD-3-Clause).
+# Disabled by default so the app stays tiny and requires no extra DLL.
+# Enable only when needed: cargo tauri build -- --features pdfium
+pdfium-render = { version = "0.8", optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+[features]
+default = []
+pdfium = ["dep:pdfium-render", "dep:image"]
+
+# Aggressive low-memory, small-binary release profile for Windows 11
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
